@@ -29,6 +29,12 @@ function M.select(opts)
     return
   end
 
+  local sessions = {} ---@type sidekick.cli.Session[]
+  for _, t in ipairs(tools) do
+    sessions[#sessions + 1] = t.session
+  end
+  require("sidekick.cli.session").refresh(sessions)
+
   ---@type snacks.picker.ui_select.Opts
   local select_opts = {
     prompt = "Select CLI tool:",

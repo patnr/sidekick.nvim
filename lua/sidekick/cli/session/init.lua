@@ -136,6 +136,28 @@ function M.is_owned(session)
   return M._owned[M.key(session)] == true
 end
 
+--- Update the name (pane title) and status of sessions from their live tmux panes.
+--- Needed since the terminal wrapping an attached session knows neither, and
+--- `attached()` (unlike `sessions()`) does not query tmux.
+---@param sessions sidekick.cli.Session[]
+function M.refresh(sessions)
+  if #sessions == 0 or not M.backends.tmux then
+    return
+  end
+  local panes = {} ---@type table<string, sidekick.tmux.Pane>
+  for _, pane in ipairs(require("sidekick.cli.session.tmux").panes()) do
+    panes["tmux:" .. pane.session_name] = pane
+    panes[pane.skid] = pane
+  end
+  for _, session in ipairs(sessions) do
+    local pane = panes[M.key(session)]
+    if pane then
+      session.name = pane.title ~= "" and pane.title or session.name -- don't blank it if momentarily empty
+      session.status = pane.status ~= "" and pane.status or nil
+    end
+  end
+end
+
 ---@param name string
 ---@param backend sidekick.cli.Session
 function M.register(name, backend)

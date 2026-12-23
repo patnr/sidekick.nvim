@@ -496,3 +496,47 @@ describe("State.get propagates name across dedup", function()
     Session.sessions = original_sessions
   end)
 end)
+
+describe("Session.refresh", function()
+  local Tmux = require("sidekick.cli.session.tmux")
+  local original_panes, original_backends = Tmux.panes, Session.backends
+  local pane
+
+  before_each(function()
+    pane = { skid = "tmux 111", session_name = "claude abc", title = "Fix login bug", status = "busy" }
+    Session.backends = { tmux = Tmux }
+    Tmux.panes = function()
+      return { pane }
+    end
+  end)
+
+  after_each(function()
+    Tmux.panes, Session.backends = original_panes, original_backends
+  end)
+
+  it("updates an attached terminal wrapper from its live tmux pane", function()
+    local wrapper =
+      { id = "terminal: claude abc", backend = "terminal", mux_backend = "tmux", mux_session = "claude abc" }
+    Session.refresh({ wrapper })
+    assert.equals("Fix login bug", wrapper.name)
+    assert.equals("busy", wrapper.status)
+
+    pane.title, pane.status = "Refactor auth module", "idle"
+    Session.refresh({ wrapper })
+    assert.equals("Refactor auth module", wrapper.name)
+    assert.equals("idle", wrapper.status)
+
+    pane.title, pane.status = "", ""
+    Session.refresh({ wrapper })
+    assert.equals("Refactor auth module", wrapper.name)
+    assert.is_nil(wrapper.status)
+  end)
+
+  it("matches external sessions by pane id and leaves others alone", function()
+    local external = { id = "tmux 111", backend = "tmux", external = true, mux_session = "work" }
+    local other = { id = "tmux 222", backend = "tmux", external = true, mux_session = "claude abc", name = "Other" }
+    Session.refresh({ external, other })
+    assert.equals("Fix login bug", external.name)
+    assert.equals("Other", other.name)
+  end)
+end)
